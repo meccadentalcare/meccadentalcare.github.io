@@ -198,6 +198,8 @@ details summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--bran
 
 /* ---------- billing ---------- */
 body.staff .own{display:none!important}
+.bpick{position:fixed;z-index:1000;max-height:300px;overflow:auto;background:#fff;border:1px solid var(--line,#d6e1dc);border-radius:12px;box-shadow:0 12px 32px rgba(23,49,42,.18);padding:4px}
+.bp-i{padding:8px 12px;border-radius:8px;cursor:pointer;display:flex;flex-direction:column;gap:1px}.bp-i span{font-size:12px;color:var(--muted)}.bp-i em{color:#9a6400;font-style:normal}.bp-i.on,.bp-i:hover{background:#e7f2ee}.bp-x{padding:10px 12px;font-size:13px;color:var(--muted)}
 body.staff:not(.tg) .tgl{display:none!important}
 body.staff:not(.lap) .rpt{display:none!important}
 .staff-only{display:none}body.staff:not(.lap) .staff-only{display:inline}
@@ -784,7 +786,7 @@ const nf=n=>(Math.round((+n||0)*100)/100).toLocaleString('id-ID');
 const pc=n=>(Math.round((+n||0)*10)/10).toLocaleString('id-ID')+'%';
 const tgl=t=>t?new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'–';
 const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
-const VERSI_HALAMAN='2026-12-31.3';
+const VERSI_HALAMAN='2026-12-31.4';
 const C={uc:'#9cc1b2',bh:'#5b8fa8',js:'#f4c443',pr:'#377665'};
 const DEF={pembulatan:1000,alokasiDefault:2000,toleransi:1,klinik:'',medrekPrefix:'RM-',insentifAdmin:5000,cabang:'Kawalu, Cieunteung'};
 const st={set:{...DEF},biaya:[],bahan:[],rawat:[],hist:[],url:''};
@@ -823,7 +825,7 @@ function prep(){
 const unit=(b,h)=>{const isi=num(b.isi);return isi>0?num(h??b.harga)/isi:0};
 function calc(p,over){
   let bahan=0,miss=0;const zero=[];
-  for(const r of p.resep||[]){const b=bm.get(String(r.b));if(!b){miss++;continue}const u=unit(b,over?.[r.b]);if(!u)zero.push(b.nama);bahan+=u*num(r.q)}
+  for(const r of p.resep||[]){if(r.b===''||r.b==null)continue;const b=bm.get(String(r.b));if(!b){miss++;continue}const u=unit(b,over?.[r.b]);if(!u)zero.push(b.nama);bahan+=u*num(r.q)}
   const uc=p.useUC?UC:0,base=uc+bahan,m=num(p.margin)/100,j=num(p.jasmed)/100;
   const ideal=base*(1+m),step=num(st.set.pembulatan);
   const rek=step>0?Math.ceil(ideal/step-1e-9)*step:Math.round(ideal);
@@ -974,6 +976,8 @@ show('ringkasan');
 
 /* ---------- dialog ---------- */
 const dlg=$('#dlg');
+// bahan yang stoknya ikut terpotong otomatis saat billing (isi kemasan & satuan stok sudah diisi)
+function potongStok(b){return num(b.konversi)>0&&num(b.isi)>0&&!(b.pantau===false||String(b.pantau).toUpperCase()==='FALSE')||String(b.nama).toUpperCase().includes('INSENTIF')}
 function openDlg(html,bind){dlg.innerHTML=html;bind(dlg);if(!dlg.open)dlg.showModal()}
 dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-close]'))dlg.close()});
 function armDelete(btn,fn){btn.addEventListener('click',()=>{if(btn.dataset.arm){fn()}else{btn.dataset.arm=1;btn.textContent='Klik lagi untuk menghapus'}})}
@@ -998,14 +1002,14 @@ function editRawat(id){
     <div id="eSum"></div>
     <div class="bar" style="margin:0"><label>Cari markup untuk harga target (Rp)<input id="eT" type="number" min="0" step="any" placeholder="mis. 450000"></label><button class="sm" id="eTb">Hitung markup</button><button class="sm" id="eRk">Pakai harga kalibrasi</button></div>
     <h3 style="font-size:20px">Resep bahan per tindakan</h3>
-    <datalist id="bList">${bopts}</datalist>
+    <div id="bPick" class="bpick" role="listbox" hidden></div>
     <div class="scroll"><table class="stack"><thead><tr><th>Bahan</th><th class="num">Jumlah</th><th class="num">Per pasien</th><th class="num">Subtotal</th><th></th></tr></thead><tbody id="eR"></tbody></table></div>
     <div><button class="sm" id="eAdd">+ Tambah bahan</button></div>
   </div>
   <div class="df">${src?'<button class="dng" id="eDel">Hapus</button>':''}<span class="sp"></span><button data-close>Batal</button><button class="pri" id="eSave">Simpan</button></div>`,d=>{
     const g=s=>d.querySelector(s);
     const read=()=>{p.nama=g('#eN').value.trim();p.kategori=g('#eK').value.trim();p.jenis=g('#eJ').value;p.useUC=g('#eU').checked;p.jasmed=num(g('#eJs').value);p.basis=g('#eBs').value;p.margin=num(g('#eM').value);p.harga=num(g('#eH').value)};
-    const drawR=()=>{g('#eR').innerHTML=p.resep.map((r,i)=>{const b=bm.get(String(r.b)),u=b?unit(b):0;return`<tr><td class="tw"><input data-i="${i}" data-f="b" list="bList" value="${esc(b?b.nama:'')}" placeholder="${b?'':'Pilih bahan'}" aria-label="Bahan"></td><td class="num"><input data-i="${i}" data-f="q" type="number" step="any" min="0" value="${esc(r.q)}" style="width:6em" aria-label="Jumlah"></td><td class="num">${rp(u)}</td><td class="num" data-sub="${i}">${rp(u*num(r.q))}</td><td><button class="sm" data-rm="${i}" aria-label="Hapus baris">✕</button></td></tr>`}).join('')||`<tr><td colspan="5" class="muted">Belum ada bahan.</td></tr>`};
+    let rend=false;const drawR=()=>{if(rend)return;rend=true;try{g('#eR').innerHTML=p.resep.map((r,i)=>{const b=bm.get(String(r.b)),u=b?unit(b):0;return`<tr><td class="tw"><input data-i="${i}" data-f="b" value="${esc(b?b.nama:'')}" placeholder="Ketik / pilih bahan" aria-label="Bahan" autocomplete="off" role="combobox" aria-expanded="false">${b&&!potongStok(b)?'<br><span class="muted" style="font-size:12px;color:var(--amber,#9a6400)">⚠ Isi kemasan (satuan stok) belum diisi, stok belum terpotong otomatis</span>':''}</td><td class="num"><input data-i="${i}" data-f="q" type="number" step="any" min="0" value="${esc(r.q)}" style="width:6em" aria-label="Jumlah"></td><td class="num">${rp(u)}</td><td class="num" data-sub="${i}">${rp(u*num(r.q))}</td><td><button class="sm" data-rm="${i}" aria-label="Hapus baris">✕</button></td></tr>`}).join('')||`<tr><td colspan="5" class="muted">Belum ada bahan.</td></tr>`}finally{rend=false}};
     const sum=()=>{read();const c=calc(p),s=status(c),x=c.C||c.R,P=x.P||1,w=v=>Math.max(0,v)/P*100;
       const err=num(p.jasmed)>=100?'Jasmed harus di bawah 100%.':'';
       g('#eSum').innerHTML=`<div class="sum"><div><span>UC</span><b>${rp(c.uc)}</b></div><div><span>Bahan</span><b>${rp(c.bahan)}</b></div><div><span>Harga kalibrasi</span><b>${rp(c.rek)}</b><span>${rp(c.ideal)} sebelum dibulatkan</span></div><div><span>Jasmed ${c.C?'di harga berlaku':'di harga kalibrasi'}</span><b>${rp(x.js)}</b></div><div><span>Profit klinik</span><b style="color:${x.pr<0?'var(--red)':'inherit'}">${rp(x.pr)}</b><span>${pc(x.mg*100)} dari harga</span></div></div>
@@ -1013,8 +1017,23 @@ function editRawat(id){
       <div class="leg"><span style="--c:${C.uc}">UC ${pc(w(c.uc))}</span><span style="--c:${C.bh}">Bahan ${pc(w(c.bahan))}</span><span style="--c:${C.js}">Jasmed ${pc(w(x.js))}</span><span style="--c:${C.pr}">Profit ${pc(x.mg*100)}</span><span class="tag ${err?'bad':s[0]}">${esc(err||s[1])}</span></div></div>`;
       for(const [i,r] of p.resep.entries()){const b=bm.get(String(r.b)),e=g(`[data-sub="${i}"]`);if(e)e.textContent=rp(b?unit(b)*num(r.q):0)}};
     drawR();sum();
-    d.addEventListener('input',e=>{const t=e.target;if(t.dataset.f==='q'){p.resep[+t.dataset.i].q=num(t.value)}else if(t.dataset.f==='b'){const bid=byName.get(t.value.trim().toUpperCase());p.resep[+t.dataset.i].b=bid||''}sum()});
-    d.addEventListener('change',e=>{if(e.target.dataset.f==='b'){drawR();sum()}});
+    // pilih bahan dari daftar bahan yang sudah ada (cari sebagian nama, tanpa harus persis)
+    const pk=g('#bPick');let pkIn=null,pkL=[],pkA=0;
+    const pkTutup=()=>{pk.hidden=true;if(pkIn)pkIn.setAttribute('aria-expanded','false');pkIn=null};
+    const pkPilih=b=>{if(!pkIn||!b)return;const i=+pkIn.dataset.i;p.resep[i].b=String(b.id);pkTutup();drawR();sum();g(`[data-i="${i}"][data-f="q"]`)?.select()};
+    const pkGambar=()=>{pk.innerHTML=pkL.length?pkL.map((b,k)=>`<div role="option" class="bp-i${k===pkA?' on':''}" data-pk="${k}"><b>${esc(b.nama)}</b><span>${rp(unit(b))} per pasien${b.satuan?' · '+esc(b.satuan):''}${potongStok(b)?'':' · <em>isi kemasan belum diisi</em>'}</span></div>`).join(''):`<div class="bp-x">Bahan "${esc(pkIn.value.trim())}" belum ada. Tambahkan dulu di menu <b>Bahan & harga</b>, lalu buka lagi perawatan ini.</div>`;
+      const r=pkIn.getBoundingClientRect();pk.hidden=false;const ph=Math.min(300,pk.scrollHeight+10),atas=r.bottom+ph+8>innerHeight&&r.top>ph+8;Object.assign(pk.style,{left:r.left+'px',top:(atas?r.top-ph-4:r.bottom+4)+'px',width:Math.max(r.width,320)+'px'});pkIn.setAttribute('aria-expanded','true');pk.querySelector('.on')?.scrollIntoView({block:'nearest'})};
+    const pkCari=t=>{pkIn=t;const kata=lower(t.value).split(/\s+/).filter(Boolean),dipakai=new Set(p.resep.map(r=>String(r.b)));
+      pkL=[...st.bahan].filter(b=>kata.every(w=>lower(b.nama).includes(w))).sort((a,b)=>(dipakai.has(String(a.id))-dipakai.has(String(b.id)))||((kata[0]&&lower(b.nama).startsWith(kata[0]))-(kata[0]&&lower(a.nama).startsWith(kata[0])))||String(a.nama).localeCompare(b.nama)).slice(0,40);pkA=0;pkGambar()};
+    d.addEventListener('focusin',e=>{if(e.target.dataset?.f==='b'){e.target.select();pkCari(e.target)}});
+    d.addEventListener('focusout',e=>{if(e.target.dataset?.f==='b')setTimeout(()=>{if(pkIn===e.target&&!pk.matches(':hover'))pkTutup()},150)});
+    pk.addEventListener('mousedown',e=>e.preventDefault());pk.addEventListener('click',e=>{e.stopPropagation();const it=e.target.closest('[data-pk]');if(it)pkPilih(pkL[+it.dataset.pk])});
+    d.addEventListener('keydown',e=>{if(e.target.dataset?.f!=='b'||pk.hidden)return;
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();pkA=Math.max(0,Math.min(pkL.length-1,pkA+(e.key==='ArrowDown'?1:-1)));pkGambar()}
+      else if(e.key==='Enter'){e.preventDefault();pkPilih(pkL[pkA])}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();pkTutup()}});
+    g('.db')?.addEventListener('scroll',pkTutup);
+    d.addEventListener('input',e=>{const t=e.target;if(t.dataset.f==='q'){p.resep[+t.dataset.i].q=num(t.value)}else if(t.dataset.f==='b'){const bid=byName.get(t.value.trim().toUpperCase());p.resep[+t.dataset.i].b=bid||'';pkCari(t)}sum()});
+    d.addEventListener('change',e=>{if(e.target.dataset.f==='b'&&!pkIn){drawR();sum()}});
     d.addEventListener('click',e=>{const rm=e.target.closest('[data-rm]');if(rm){p.resep.splice(+rm.dataset.rm,1);drawR();sum()}});
     g('#eAdd').onclick=()=>{p.resep.push({b:'',q:1});drawR();sum();g(`[data-i="${p.resep.length-1}"][data-f="b"]`)?.focus()};
     g('#eTb').onclick=()=>{read();const T=num(g('#eT').value),c=calc(p);if(!T||!c.base){toast('Isi harga target dan resep dulu');return}g('#eM').value=Math.round((T/c.base-1)*10000)/100;sum()};
@@ -1023,7 +1042,8 @@ function editRawat(id){
     g('#eSave').onclick=async()=>{read();
       if(!p.nama){toast('Nama perawatan wajib diisi');return}
       if(p.jasmed<0||p.jasmed>=100||p.margin<0||p.harga<0){toast('Periksa angka jasmed, markup dan harga');return}
-      if(p.resep.some(r=>!r.b||!bm.has(String(r.b)))){toast('Ada baris bahan yang belum dipilih dari daftar');return}
+      p.resep=p.resep.filter(r=>r.b!==''&&r.b!=null||String(d.querySelector(`[data-i="${p.resep.indexOf(r)}"][data-f="b"]`)?.value||'').trim());
+      if(p.resep.some(r=>!r.b||!bm.has(String(r.b)))){drawR();sum();toast('Ada nama bahan yang tidak ada di daftar. Pilih dari daftar yang muncul saat mengetik.');return}
       if(p.resep.some(r=>num(r.q)<=0)){toast('Jumlah bahan harus lebih dari 0');return}
       const doc={...p,resep:p.resep.map(r=>({b:String(r.b),q:num(r.q)}))};
       if(await run('savePerawatan',[doc],'Perawatan disimpan'))dlg.close()};
