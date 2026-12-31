@@ -784,7 +784,7 @@ const nf=n=>(Math.round((+n||0)*100)/100).toLocaleString('id-ID');
 const pc=n=>(Math.round((+n||0)*10)/10).toLocaleString('id-ID')+'%';
 const tgl=t=>t?new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'–';
 const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
-const VERSI_HALAMAN='2026-12-31.2';
+const VERSI_HALAMAN='2026-12-31.3';
 const C={uc:'#9cc1b2',bh:'#5b8fa8',js:'#f4c443',pr:'#377665'};
 const DEF={pembulatan:1000,alokasiDefault:2000,toleransi:1,klinik:'',medrekPrefix:'RM-',insentifAdmin:5000,cabang:'Kawalu, Cieunteung'};
 const st={set:{...DEF},biaya:[],bahan:[],rawat:[],hist:[],url:''};
@@ -1293,8 +1293,8 @@ function drawKForm(){const t=K.tab,kat=K.d?.kategori||{MASUK:['Kantin','Alat den
   $('#kForm').innerHTML=`<label style="flex:0 1 170px">Tanggal<input id="kT" type="date" value="${today}"></label>
     <label style="flex:0 1 180px">Kategori<select id="kK">${opsi}</select></label>
     <label style="flex:2 1 260px">Keterangan<input id="kKet" placeholder="${t==='MASUK'?'mis. Air mineral, sikat gigi':'mis. Gigi tiruan, listrik, beli kapas'}" data-ph="${t==='MASUK'?'mis. Air mineral, sikat gigi':'mis. Gigi tiruan, listrik, beli kapas'}"></label>
-    ${t==='MASUK'?'<label style="flex:0 1 110px">Jumlah<input id="kQ" type="number" min="1" step="1" value="1"></label>':''}
-    <label style="flex:0 1 180px">Nominal (Rp)<input id="kN" type="number" min="0" step="any" inputmode="numeric"></label>${metode}
+    <label style="flex:0 1 110px">Jumlah<input id="kQ" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
+    <label style="flex:0 1 180px"><span id="kNL">Nominal (Rp)</span><input id="kN" type="number" min="0" step="any" inputmode="numeric"><small id="kTot" style="font-weight:400;font-size:12.5px;color:var(--muted);min-height:16px"></small></label>${metode}
     <label style="flex:1 1 200px" id="kPihakL">${t==='MASUK'?'Pembeli':'Vendor / lab'}<input id="kP" placeholder="Opsional"></label>
     <label class="k-lab" style="flex:1 1 220px">Pasien<input id="kPas" list="kPasList" autocomplete="off" placeholder="Nama atau no. medrek"><datalist id="kPasList">${(B.pasien||[]).map(p=>`<option value="${esc(p.nama)} (${esc(p.medrek)})">`).join('')}</datalist></label>
     <label class="k-lab" style="flex:1 1 200px">Dokter<select id="kDk">${timOpt('dokter','Pilih dokter')}</select></label>
@@ -1302,11 +1302,14 @@ function drawKForm(){const t=K.tab,kat=K.d?.kategori||{MASUK:['Kantin','Alat den
     <label class="k-bhn" style="flex:0 1 180px">Jumlah masuk <span id="kBSat"></span><input id="kBQ" type="number" min="0" step="any"></label>
     <label style="flex:2 1 260px">Catatan<input id="kCt" placeholder="Opsional"></label>`;
   const upd=()=>{const k=$('#kK')?.value,dp=k==='DP';for(const el of $$('.k-lab'))el.style.display=k==='Lab'||dp?'':'none';
-    if($('#kPihakL'))$('#kPihakL').style.display=dp?'none':'';if($('#kQ'))$('#kQ').closest('label').style.display=dp?'none':'';
+    if($('#kPihakL'))$('#kPihakL').style.display=dp?'none':'';if($('#kQ'))$('#kQ').closest('label').style.display=dp?'none':'';kTotal();
     const ket=$('#kKet');if(ket)ket.placeholder=dp?'mis. DP Behel metal, DP Gigi tiruan akrilik':/^Gestun/.test(k)?'mis. Gesek tunai kartu debit':k==='Bahan Behel'?'mis. Bracket, kawat, karet behel':ket.dataset.ph;
     const pl=$('#kPihakL');if(pl&&pl.firstChild)pl.firstChild.textContent=/^Gestun/.test(k)?'Nama / pihak':(K.tab==='MASUK'?'Pembeli':'Vendor / lab');for(const el of $$('.k-bhn'))el.style.display=k==='Bahan'?'':'none';
     const b=(K.d?.katalog||[]).find(x=>lower(x.nama)===lower($('#kB')?.value||''));$('#kBSat')&&($('#kBSat').textContent=b?.satuan?'('+b.satuan+')':'')};
-  $('#kK').addEventListener('change',upd);$('#kB')?.addEventListener('input',upd);upd()}
+  $('#kK').addEventListener('change',upd);$('#kB')?.addEventListener('input',upd);$('#kQ').addEventListener('input',kTotal);$('#kN').addEventListener('input',kTotal);upd()}
+// jumlah x harga satuan = total nominal yang dicatat
+function kQty(){const q=$('#kQ');return q&&q.closest('label').style.display!=='none'?Math.max(1,Math.round(num(q.value))||1):1}
+function kTotal(){const el=$('#kTot');if(!el)return;const q=kQty(),h=num($('#kN')?.value);$('#kNL').textContent=q>1?'Harga satuan (Rp)':'Nominal (Rp)';el.innerHTML=h>0?(q>1?nf(q)+' × '+rp(h)+' = ':'Total ')+'<b style="color:var(--ink)">'+rp(q*h)+'</b>':''}
 function bolehBatal(x){const me=K.d?.me||{};return me.owner||(String(x.oleh).toLowerCase()===String(me.email||'').toLowerCase()&&ymd(new Date(x.dibuat))===ymd(new Date()))}
 function drawKList(){const d=K.d;if(!d)return;const t=K.tab;
   const kas=d.kas.filter(x=>x.status!=='BATAL'),sum=(tp,k)=>kas.filter(x=>x.tipe===tp&&(!k||x.kategori===k)).reduce((a,x)=>a+num(x.nominal),0),sk=d.shiftKosong.filter(x=>x.status!=='BATAL');
@@ -1319,13 +1322,13 @@ function drawKList(){const d=K.d;if(!d)return;const t=K.tab;
     $('#kList').innerHTML=d.shiftKosong.length?d.shiftKosong.map(x=>`<tr class="${x.status==='BATAL'?'batal':''}"><td>${tglOnly(x.tanggal)}</td><td><span class="cab-tag">${esc(x.cabang)}</span></td><td><span class="sh-tag kosong">${esc(x.shift)}</span></td><td>${esc(x.dokter||'–')}</td><td>${esc(x.perawat||'–')}</td><td>${esc(x.admin||'–')}</td><td class="tw">${esc(x.catatan||'')}</td><td class="muted">${esc(String(x.oleh||'').split('@')[0])}</td><td>${aksi(x,'data-sb')}</td></tr>`).join(''):'<tr><td colspan="9"><div class="empty">Belum ada shift kosong pada periode ini.</div></td></tr>';
     $('#kFoot').innerHTML='';return}
   const list=d.kas.filter(x=>x.tipe===t);$('#kListT').textContent=t==='MASUK'?'Pemasukan non perawatan':'Pengeluaran';
-  $('#kHead').innerHTML=`<tr><th>Tanggal</th><th>Cabang</th><th>Kategori</th><th>Keterangan</th>${t==='MASUK'?'<th class="num">Jumlah</th>':''}<th>${t==='MASUK'?'Pembeli':'Vendor / lab'}</th><th>Metode</th><th class="num">Nominal</th><th>Oleh</th><th></th></tr>`;
+  $('#kHead').innerHTML=`<tr><th>Tanggal</th><th>Cabang</th><th>Kategori</th><th>Keterangan</th><th class="num">Jumlah</th><th>${t==='MASUK'?'Pembeli':'Vendor / lab'}</th><th>Metode</th><th class="num">Nominal</th><th>Oleh</th><th></th></tr>`;
   $('#kList').innerHTML=list.length?list.map(x=>`<tr class="${x.status==='BATAL'?'batal':''}"><td>${tglOnly(x.tanggal)}</td><td><span class="cab-tag">${esc(x.cabang)}</span></td><td><span class="tag ${t==='MASUK'?'ok':'warn'}">${esc(x.kategori)}</span></td>
     <td class="tw"><b>${esc(x.keterangan)}</b>${[x.pasien?'Pasien: '+esc(x.pasien):'',x.dokter?esc(x.dokter):'',x.jmlStok?'Masuk stok '+kms(x.jmlStok):'',x.catatan?esc(x.catatan):''].filter(Boolean).map(z=>`<br><span class="muted">${z}</span>`).join('')}</td>
-    ${t==='MASUK'?`<td class="num">${nf(x.qty)}</td>`:''}<td>${esc(x.pihak||'–')}</td><td>${esc(x.metode||'')}</td><td class="num"><b>${rp(x.nominal)}</b></td><td class="muted">${esc(String(x.oleh||'').split('@')[0])}</td><td>${aksi(x,'data-kb')}</td></tr>`).join('')
+    <td class="num">${nf(x.qty||1)}</td><td>${esc(x.pihak||'–')}</td><td>${esc(x.metode||'')}</td><td class="num"><b>${rp(x.nominal)}</b>${num(x.qty)>1?`<br><span class="muted" style="font-size:12px">@ ${rp(num(x.nominal)/num(x.qty))}</span>`:''}</td><td class="muted">${esc(String(x.oleh||'').split('@')[0])}</td><td>${aksi(x,'data-kb')}</td></tr>`).join('')
     :`<tr><td colspan="10"><div class="empty">Belum ada ${t==='MASUK'?'pemasukan':'pengeluaran'} pada periode ini.</div></td></tr>`;
   const tot=list.filter(x=>x.status!=='BATAL').reduce((a,x)=>a+num(x.nominal),0);
-  $('#kFoot').innerHTML=list.length?`<tr><td colspan="${t==='MASUK'?7:6}">Total</td><td class="num">${rp(tot)}</td><td colspan="2"></td></tr>`:''}
+  $('#kFoot').innerHTML=list.length?`<tr><td colspan="7">Total</td><td class="num">${rp(tot)}</td><td colspan="2"></td></tr>`:''}
 async function loadKas(){if(!$('#kF').value){const n=new Date();$('#kF').value=ymd(new Date(n.getFullYear(),n.getMonth(),1));$('#kTo').value=ymd(n)}
   try{K.d=JSON.parse(await call('getOperasional',$('#kF').value,$('#kTo').value,K.cab||''));drawKCab();
     if(K.d.me?.cabang&&K.cab!==K.d.me.cabang){K.cab=K.d.me.cabang;drawKCab()}
@@ -1337,8 +1340,8 @@ $('#kSave').onclick=async()=>{const btn=$('#kSave');if(btn.disabled)return;if(!K
   else{const kat=v('#kK');const b=(K.d?.katalog||[]).find(x=>lower(x.nama)===lower(v('#kB')));
     if(kat==='Bahan'&&v('#kB')&&!b){toast('Bahan tidak ditemukan di daftar bahan');return}
     if(kat==='DP'&&!v('#kPas')){toast('Isi nama pasien yang DP');$('#kPas').focus();return}
-    if(!v('#kKet')){toast('Isi keterangan');$('#kKet').focus();return}if(!(num(v('#kN'))>0)){toast('Isi nominal');$('#kN').focus();return}
-    fn='simpanKas';o={...base,tipe:K.tab,kategori:kat,keterangan:v('#kKet'),qty:num(v('#kQ'))||1,nominal:num(v('#kN')),metode:v('#kM'),pihak:v('#kP'),pasien:kat==='Lab'||kat==='DP'?v('#kPas'):'',dokter:kat==='Lab'||kat==='DP'?v('#kDk'):'',bahanId:kat==='Bahan'&&b?b.id:'',jmlStok:kat==='Bahan'&&b?num(v('#kBQ')):0,catatan:v('#kCt')}}
+    if(!v('#kKet')){toast('Isi keterangan');$('#kKet').focus();return}if(!(num(v('#kN'))>0)){toast(kQty()>1?'Isi harga satuan':'Isi nominal');$('#kN').focus();return}
+    fn='simpanKas';o={...base,tipe:K.tab,kategori:kat,keterangan:v('#kKet'),qty:kQty(),hargaSatuan:num(v('#kN')),nominal:kQty()*num(v('#kN')),metode:v('#kM'),pihak:v('#kP'),pasien:kat==='Lab'||kat==='DP'?v('#kPas'):'',dokter:kat==='Lab'||kat==='DP'?v('#kDk'):'',bahanId:kat==='Bahan'&&b?b.id:'',jmlStok:kat==='Bahan'&&b?num(v('#kBQ')):0,catatan:v('#kCt')}}
   btn.disabled=true;btn.textContent='Menyimpan…';
   try{K.d=JSON.parse(await call(fn,o));drawKForm();drawKList();toast('Tersimpan'+(o.bahanId&&o.jmlStok?' · stok '+K.cab+' bertambah':''));if(o.bahanId)S2.d=null;LP.d=null}
   catch(x){toast(x.message||'Gagal menyimpan')}finally{btn.disabled=false;btn.textContent='Simpan'}};
