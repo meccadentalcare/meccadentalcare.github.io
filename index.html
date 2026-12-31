@@ -786,7 +786,7 @@ const nf=n=>(Math.round((+n||0)*100)/100).toLocaleString('id-ID');
 const pc=n=>(Math.round((+n||0)*10)/10).toLocaleString('id-ID')+'%';
 const tgl=t=>t?new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'–';
 const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
-const VERSI_HALAMAN='2026-12-31.4';
+const VERSI_HALAMAN='2026-12-31.5';
 const C={uc:'#9cc1b2',bh:'#5b8fa8',js:'#f4c443',pr:'#377665'};
 const DEF={pembulatan:1000,alokasiDefault:2000,toleransi:1,klinik:'',medrekPrefix:'RM-',insentifAdmin:5000,cabang:'Kawalu, Cieunteung'};
 const st={set:{...DEF},biaya:[],bahan:[],rawat:[],hist:[],url:''};
@@ -986,13 +986,17 @@ const clean=o=>JSON.parse(JSON.stringify(o));
 function editRawat(id){
   const src=st.rawat.find(p=>String(p.id)===String(id));
   const p=clean(src||{id:'',nama:'',kategori:'',jenis:'REGULER',useUC:true,margin:100,jasmed:40,basis:'jual',harga:0,resep:[],urut:(Math.max(0,...st.rawat.map(x=>num(x.urut)))+1)});
-  const kats=[...new Set(st.rawat.map(x=>x.kategori).filter(Boolean))].sort();
+  // kategori dipilih dari daftar yang sudah ada; kategori baru disamakan dengan yang sudah ada bila hanya beda huruf besar/kecil atau spasi
+  const katNorm=s=>String(s||'').replace(/\s+/g,' ').trim(),katKey=s=>lower(katNorm(s)).replace(/[^a-z0-9]/g,'');
+  const kats=[];for(const x of st.rawat){const k=katNorm(x.kategori);if(k&&!kats.some(y=>katKey(y)===katKey(k)))kats.push(k)}kats.sort((a,b)=>a.localeCompare(b));
+  const katDipilih=()=>{const s=dlg.querySelector('#eKs');if(!s)return '';if(s.value!=='__baru')return s.value;const t=katNorm(dlg.querySelector('#eK').value);return kats.find(k=>katKey(k)===katKey(t))||t};
   const bopts=[...st.bahan].sort((a,b)=>String(a.nama).localeCompare(b.nama)).map(b=>`<option value="${esc(b.nama)}"></option>`).join('');
   const byName=new Map(st.bahan.map(b=>[String(b.nama).trim().toUpperCase(),String(b.id)]));
   openDlg(`<div class="dh"><h3>${src?'Ubah perawatan':'Perawatan baru'}</h3><button class="sm" data-close>Tutup</button></div>
   <div class="db">
     <div class="g"><label style="grid-column:1/-1">Nama perawatan<input id="eN" value="${esc(p.nama)}"></label>
-    <label>Kategori<input id="eK" list="kList" value="${esc(p.kategori||'')}"><datalist id="kList">${kats.map(k=>`<option value="${esc(k)}"></option>`).join('')}</datalist></label>
+    <label>Kategori<select id="eKs"><option value="">Pilih kategori</option>${kats.map(k=>`<option ${lower(k)===lower(p.kategori||'')?'selected':''}>${esc(k)}</option>`).join('')}<option value="__baru">+ Kategori baru…</option></select>
+      <input id="eK" placeholder="Nama kategori baru" style="margin-top:6px" hidden></label>
     <label>Jenis<select id="eJ">${['REGULER','KHUSUS','BAHAN'].map(x=>`<option ${p.jenis===x?'selected':''}>${x}</option>`).join('')}</select></label>
     <label class="chk"><input type="checkbox" id="eU" ${p.useUC?'checked':''}> Bebankan unit cost (${rp(UC)})</label></div>
     <div class="g"><label>Jasa medik (%)<input id="eJs" type="number" min="0" max="99" step="any" value="${esc(p.jasmed)}"></label>
@@ -1008,7 +1012,7 @@ function editRawat(id){
   </div>
   <div class="df">${src?'<button class="dng" id="eDel">Hapus</button>':''}<span class="sp"></span><button data-close>Batal</button><button class="pri" id="eSave">Simpan</button></div>`,d=>{
     const g=s=>d.querySelector(s);
-    const read=()=>{p.nama=g('#eN').value.trim();p.kategori=g('#eK').value.trim();p.jenis=g('#eJ').value;p.useUC=g('#eU').checked;p.jasmed=num(g('#eJs').value);p.basis=g('#eBs').value;p.margin=num(g('#eM').value);p.harga=num(g('#eH').value)};
+    const read=()=>{p.nama=g('#eN').value.trim();p.kategori=katDipilih();p.jenis=g('#eJ').value;p.useUC=g('#eU').checked;p.jasmed=num(g('#eJs').value);p.basis=g('#eBs').value;p.margin=num(g('#eM').value);p.harga=num(g('#eH').value)};
     let rend=false;const drawR=()=>{if(rend)return;rend=true;try{g('#eR').innerHTML=p.resep.map((r,i)=>{const b=bm.get(String(r.b)),u=b?unit(b):0;return`<tr><td class="tw"><input data-i="${i}" data-f="b" value="${esc(b?b.nama:'')}" placeholder="Ketik / pilih bahan" aria-label="Bahan" autocomplete="off" role="combobox" aria-expanded="false">${b&&!potongStok(b)?'<br><span class="muted" style="font-size:12px;color:var(--amber,#9a6400)">⚠ Isi kemasan (satuan stok) belum diisi, stok belum terpotong otomatis</span>':''}</td><td class="num"><input data-i="${i}" data-f="q" type="number" step="any" min="0" value="${esc(r.q)}" style="width:6em" aria-label="Jumlah"></td><td class="num">${rp(u)}</td><td class="num" data-sub="${i}">${rp(u*num(r.q))}</td><td><button class="sm" data-rm="${i}" aria-label="Hapus baris">✕</button></td></tr>`}).join('')||`<tr><td colspan="5" class="muted">Belum ada bahan.</td></tr>`}finally{rend=false}};
     const sum=()=>{read();const c=calc(p),s=status(c),x=c.C||c.R,P=x.P||1,w=v=>Math.max(0,v)/P*100;
       const err=num(p.jasmed)>=100?'Jasmed harus di bawah 100%.':'';
@@ -1017,6 +1021,7 @@ function editRawat(id){
       <div class="leg"><span style="--c:${C.uc}">UC ${pc(w(c.uc))}</span><span style="--c:${C.bh}">Bahan ${pc(w(c.bahan))}</span><span style="--c:${C.js}">Jasmed ${pc(w(x.js))}</span><span style="--c:${C.pr}">Profit ${pc(x.mg*100)}</span><span class="tag ${err?'bad':s[0]}">${esc(err||s[1])}</span></div></div>`;
       for(const [i,r] of p.resep.entries()){const b=bm.get(String(r.b)),e=g(`[data-sub="${i}"]`);if(e)e.textContent=rp(b?unit(b)*num(r.q):0)}};
     drawR();sum();
+    g('#eKs').addEventListener('change',()=>{const baru=g('#eKs').value==='__baru';g('#eK').hidden=!baru;if(baru)g('#eK').focus()});
     // pilih bahan dari daftar bahan yang sudah ada (cari sebagian nama, tanpa harus persis)
     const pk=g('#bPick');let pkIn=null,pkL=[],pkA=0;
     const pkTutup=()=>{pk.hidden=true;if(pkIn)pkIn.setAttribute('aria-expanded','false');pkIn=null};
@@ -1041,6 +1046,7 @@ function editRawat(id){
     if(src)armDelete(g('#eDel'),async()=>{if(await run('deletePerawatan',[src.id],'Perawatan dihapus'))dlg.close()});
     g('#eSave').onclick=async()=>{read();
       if(!p.nama){toast('Nama perawatan wajib diisi');return}
+      if(!p.kategori){toast(g('#eKs').value==='__baru'?'Isi nama kategori baru':'Pilih kategori perawatan');(g('#eKs').value==='__baru'?g('#eK'):g('#eKs')).focus();return}
       if(p.jasmed<0||p.jasmed>=100||p.margin<0||p.harga<0){toast('Periksa angka jasmed, markup dan harga');return}
       p.resep=p.resep.filter(r=>r.b!==''&&r.b!=null||String(d.querySelector(`[data-i="${p.resep.indexOf(r)}"][data-f="b"]`)?.value||'').trim());
       if(p.resep.some(r=>!r.b||!bm.has(String(r.b)))){drawR();sum();toast('Ada nama bahan yang tidak ada di daftar. Pilih dari daftar yang muncul saat mengetik.');return}
