@@ -198,6 +198,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--bran
 
 /* ---------- billing ---------- */
 body.staff .own{display:none!important}
+body.staff:not(.tg) .tgl{display:none!important}
 body.staff:not(.lap) .rpt{display:none!important}
 .staff-only{display:none}body.staff:not(.lap) .staff-only{display:inline}
 .bill-form{display:grid;gap:16px}
@@ -485,7 +486,7 @@ body.hide-input .inp{display:none!important}
 <section data-v="billing">
   <div class="err-ban" id="bErr" hidden></div>
   <div class="head"><div class="grow"><h2>Billing <span id="bCabTitle" style="color:var(--brand2)"></span></h2></div>
-    <button class="own" id="bInpTgl" type="button">Tampilkan input billing</button>
+    <button class="tgl" id="bInpTgl" type="button">Tampilkan input billing</button>
     <button class="pri inp" id="bDpNew">+ DP behel / prosto</button>
     <div><div class="seg" id="bCabSeg" role="group" aria-label="Pilih cabang"></div></div></div>
   <div class="card inp" id="bFormCard" style="margin-bottom:18px"><div class="card-h"><h3>Billing baru</h3><span id="bInfo" hidden></span></div><div class="card-b bill-form">
@@ -783,7 +784,7 @@ const nf=n=>(Math.round((+n||0)*100)/100).toLocaleString('id-ID');
 const pc=n=>(Math.round((+n||0)*10)/10).toLocaleString('id-ID')+'%';
 const tgl=t=>t?new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'–';
 const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
-const VERSI_HALAMAN='2026-12-31.1';
+const VERSI_HALAMAN='2026-12-31.2';
 const C={uc:'#9cc1b2',bh:'#5b8fa8',js:'#f4c443',pr:'#377665'};
 const DEF={pembulatan:1000,alokasiDefault:2000,toleransi:1,klinik:'',medrekPrefix:'RM-',insentifAdmin:5000,cabang:'Kawalu, Cieunteung'};
 const st={set:{...DEF},biaya:[],bahan:[],rawat:[],hist:[],url:''};
@@ -1691,13 +1692,15 @@ const lapOn=r=>r.laporan===true||String(r.laporan).toUpperCase()==='TRUE'||((r.l
 function drawAkses(d){if(typeof d==='string')d=JSON.parse(d);
   const cabs=d.cabang||['Kawalu','Cieunteung'],opt=v=>`<option value="">Semua cabang</option>`+cabs.map(c=>`<option ${c===v?'selected':''}>${esc(c)}</option>`).join('');
   const ak=$('#akC'),cur=ak.value;ak.innerHTML=opt(cur);
-  const rows=[`<tr><td><b>${esc(d.owner)}</b></td><td>Pemilik</td><td>Semua cabang</td><td><span class="tag ok">Lengkap</span></td><td><span class="tag ok">Selalu aktif</span></td><td></td><td></td></tr>`].concat((d.list||[]).map(r=>`<tr><td><b>${esc(r.email)}</b></td><td>${esc(r.nama||'')}</td><td><select data-akcab="${esc(r.email)}" aria-label="Kunci cabang" style="min-height:34px;padding:4px 8px;font-size:14px">${opt(r.cabang||'')}</select></td><td><label class="chk" style="min-height:0"><input type="checkbox" data-aklap="${esc(r.email)}" ${lapOn(r)?'checked':''}> Billing lengkap seperti pemilik</label></td><td>${r.aktif===true||String(r.aktif).toUpperCase()==='TRUE'?'<span class="tag ok">Aktif</span>':'<span class="tag bad">Nonaktif</span>'}</td><td class="muted">${tgl(r.ditambahkan)}</td><td><button class="sm dng" data-rmak="${esc(r.email)}">Cabut izin</button></td></tr>`));
+  const rows=[`<tr><td><b>${esc(d.owner)}</b></td><td>Pemilik</td><td>Semua cabang</td><td><span class="tag ok">Lengkap</span></td><td><span class="tag ok">Selalu aktif</span></td><td></td><td></td></tr>`].concat((d.list||[]).map(r=>`<tr><td><b>${esc(r.email)}</b></td><td>${esc(r.nama||'')}</td><td><select data-akcab="${esc(r.email)}" aria-label="Kunci cabang" style="min-height:34px;padding:4px 8px;font-size:14px">${opt(r.cabang||'')}</select></td><td><label class="chk" style="min-height:0"><input type="checkbox" data-aklap="${esc(r.email)}" ${lapOn(r)?'checked':''}> Billing lengkap seperti pemilik</label><label class="chk" style="min-height:0"><input type="checkbox" data-aktgl="${esc(r.email)}" ${r.togelInput===true||String(r.togelInput).toUpperCase()==='TRUE'?'checked':''}> Tombol sembunyikan input billing</label></td><td>${r.aktif===true||String(r.aktif).toUpperCase()==='TRUE'?'<span class="tag ok">Aktif</span>':'<span class="tag bad">Nonaktif</span>'}</td><td class="muted">${tgl(r.ditambahkan)}</td><td><button class="sm dng" data-rmak="${esc(r.email)}">Cabut izin</button></td></tr>`));
   $('#tAk').innerHTML=rows.join('')}
 async function loadAkses(){try{drawAkses(await call('getAkses'))}catch(e){toast(e.message)}}
 $('#fAk').addEventListener('submit',async e=>{e.preventDefault();const em=$('#akE').value.trim(),nm=$('#akN').value.trim();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){toast('Format email tidak valid');return}
   try{drawAkses(await call('tambahAkses',em,nm,$('#akC').value));$('#akE').value='';$('#akN').value='';toast(em+' sekarang bisa membuka aplikasi')}catch(x){toast(x.message)}});
-$('#tAk').addEventListener('change',async e=>{const lp=e.target.closest('[data-aklap]');if(lp){
+$('#tAk').addEventListener('change',async e=>{const tg=e.target.closest('[data-aktgl]');if(tg){
+    try{drawAkses(await call('ubahTogelInputAkses',tg.dataset.aktgl,tg.checked));toast(tg.dataset.aktgl+(tg.checked?': tombol sembunyikan input billing diberikan':': tombol sembunyikan input billing dicabut'))}catch(x){toast(x.message);tg.checked=!tg.checked}return}
+  const lp=e.target.closest('[data-aklap]');if(lp){
     try{drawAkses(await call('ubahLaporanAkses',lp.dataset.aklap,lp.checked));toast(lp.dataset.aklap+(lp.checked?': laporan billing ditampilkan':': laporan billing disembunyikan'))}catch(x){toast(x.message);lp.checked=!lp.checked}return}const sel=e.target.closest('[data-akcab]');if(!sel)return;
   try{drawAkses(await call('ubahCabangAkses',sel.dataset.akcab,sel.value));toast(sel.dataset.akcab+' → '+(sel.value||'Semua cabang'))}catch(x){toast(x.message)}});
 $('#tAk').addEventListener('click',async e=>{const b=e.target.closest('[data-rmak]');if(!b)return;
@@ -1953,9 +1956,10 @@ $('#bDpNew').onclick=()=>{if(!B.cab){toast('Pilih cabang dulu');return}
         const ct=g('#dpCetak').checked;dlg.close();toast('DP tersimpan: '+r.dp.id+' · '+rp(r.dp.nominal));if(r.data)await loadBilling(r.data);blTab='dp';drawBelum();if(ct)cetakDP(r.dp)}
       catch(err){toast(err.message);btn.disabled=false;btn.textContent='Simpan DP'}}})};
 
-/* ---------- sembunyikan / tampilkan input billing (khusus pemilik) ---------- */
+/* ---------- sembunyikan / tampilkan input billing (pemilik, dan admin yang diberi izin di menu Akses) ---------- */
+let IB_KEY='inputBilling';
 function tampilInput(on,simpan){document.body.classList.toggle('hide-input',!on);$('#bInpTgl').textContent=on?'Sembunyikan input billing':'Tampilkan input billing';
-  if(simpan!==false)try{localStorage.setItem('inputBilling',on?'tampil':'sembunyi')}catch{}}
+  if(simpan!==false)try{localStorage.setItem(IB_KEY,on?'tampil':'sembunyi')}catch{}}
 $('#bInpTgl').onclick=()=>{const on=document.body.classList.contains('hide-input');tampilInput(on);if(on)lompat($('#bFormCard'))};
 
 function biayaAdminNow(){const ba=Math.max(0,num(B.set?.biayaAdmin??5000));if(!ba||!B.pas)return ba;
@@ -2166,7 +2170,9 @@ function cetakIsi(html,kertas){
   // index dan Code.gs harus versi yang sama (keduanya ditempel lalu dibuat Versi baru)
   if(me.versi!==VERSI_HALAMAN){const d=document.createElement('div');d.className='err-ban';d.innerHTML=`<b>Kode belum lengkap diperbarui.</b> Code.gs versi ${esc(me.versi||'lama')}, index versi ${esc(VERSI_HALAMAN)}. Tempel <b>kedua file</b> (Code.gs dan index) di Apps Script, simpan, lalu buat <b>Versi baru</b> untuk kedua deployment.`;document.querySelector('main').prepend(d)}
   if(me.owner){let ib='';try{ib=localStorage.getItem('inputBilling')||''}catch{}tampilInput(ib==='tampil',false);document.body.classList.remove('staff');show('ringkasan');load();loadBilling()}
-  else{document.body.classList.add('staff');document.body.classList.toggle('lap',!!me.laporan);show('billing');loadBilling()}
+  else{document.body.classList.add('staff');document.body.classList.toggle('lap',!!me.laporan);document.body.classList.toggle('tg',!!me.togelInput);
+    if(me.togelInput){IB_KEY='inputBilling:'+String(me.email||'').toLowerCase();let ib='';try{ib=localStorage.getItem(IB_KEY)||''}catch{}tampilInput(ib!=='sembunyi',false)}
+    show('billing');loadBilling()}
   setTimeout(cekUltah,4000);
   // Ganti hari: daftar pindah ke hari baru, form dibersihkan (isian yang belum disimpan tetap dijaga)
   setInterval(()=>{const t=ymd(new Date());if(t===B.day)return;const kemarin=B.day;B.day=t;
